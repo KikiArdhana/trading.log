@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-2: #f3f3f0;
+  --ink: #242724;
+  --muted: #858585;
+  --line: #eaeae7;
+  --profit: #23865b;
+  --profit-soft: #ebf5ef;
+  --loss: #d65c57;
+  --loss-soft: #fbefee;
+  --calm: #5b7c99;
+  --calm-soft: #eef2f6;
+  --button: #242724;
+  --button-ink: #fafaf8;
+  --hill-1: #dfe3dc;
+  --hill-2: #cfd5cd;
+  --hill-3: #bcc4bb;
+  --glow: #f6e7d3;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #151615;
+  --surface: #202220;
+  --surface-2: #2a2c2a;
+  --ink: #f4f4f1;
+  --muted: #a0a39f;
+  --line: #303330;
+  --profit: #65bd8a;
+  --profit-soft: #1d2b23;
+  --loss: #e17b75;
+  --loss-soft: #2f2120;
+  --calm: #8fb0cc;
+  --calm-soft: #1e252c;
+  --button: #f4f4f1;
+  --button-ink: #151615;
+  --hill-1: #1d201d;
+  --hill-2: #232723;
+  --hill-3: #2a2f2a;
+  --glow: #2a2620;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-profit: var(--profit);
+  --color-profit-soft: var(--profit-soft);
+  --color-loss: var(--loss);
+  --color-loss-soft: var(--loss-soft);
+  --color-calm: var(--calm);
+  --color-calm-soft: var(--calm-soft);
+  --color-button: var(--button);
+  --color-button-ink: var(--button-ink);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.theme-ready body,
+.theme-ready .surface-transition {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--profit) 22%, transparent);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes confetti {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); opacity: 0.9; }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 0.9; }
+}
+
+.animate-fade-in { animation: fade-in 0.35s ease both; }
+.animate-rise-in { animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-modal-in { animation: modal-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-shake { animation: shake 0.4s ease; }
+.animate-pop { animation: pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-float { animation: float 3.5s ease-in-out infinite; }
+.animate-breathe { animation: breathe 4s ease-in-out infinite; }
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  animation: confetti linear forwards;
+}
+
+@keyframes ticker {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+.ticker {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.ticker-track {
+  animation: ticker 60s linear infinite;
+  will-change: transform;
+}
+
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .confetti-piece { display: none; }
+  .ticker { overflow-x: auto; }
+  .ticker-track { animation: none !important; }
+}
