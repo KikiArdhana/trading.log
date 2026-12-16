@@ -9,7 +9,6 @@ import {
   Download,
   Heart,
   Leaf,
-  Lightbulb,
   Lock,
   LogOut,
   Minus,
@@ -91,23 +90,6 @@ function computeStats(entries: Entry[]): Stats {
   };
 }
 
-const QUOTES: [string, string][] = [
-  ["Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1.", "Warren Buffett"],
-  ["The stock market is a device for transferring money from the impatient to the patient.", "Warren Buffett"],
-  ["Risk comes from not knowing what you're doing.", "Warren Buffett"],
-  ["Be fearful when others are greedy, and greedy when others are fearful.", "Warren Buffett"],
-  ["Know what you own, and know why you own it.", "Peter Lynch"],
-  ["The individual investor should act consistently as an investor and not as a speculator.", "Benjamin Graham"],
-  ["The four most dangerous words in investing are: 'This time it's different.'", "Sir John Templeton"],
-  ["It's not whether you're right or wrong, but how much you make when you're right and lose when you're wrong.", "George Soros"],
-  ["Don't focus on making money; focus on protecting what you have.", "Paul Tudor Jones"],
-  ["Amateurs think about how much money they can make. Professionals think about how much they could lose.", "Jack Schwager"],
-  ["Win or lose, everybody gets what they want out of the market.", "Ed Seykota"],
-  ["The goal of a successful trader is to make the best trades. Money is secondary.", "Alexander Elder"],
-  ["Investing should be more like watching paint dry or watching grass grow.", "Paul Samuelson"],
-];
-const QUOTE_MS = 5000;
-
 const MESSAGES = {
   profit: {
     titles: ["Wahh, profit kamu hari ini!", "Mantap, hari yang hijau!", "Nice, profit hari ini!"],
@@ -146,8 +128,6 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<{ pnl: number; title: string; note: string } | null>(null);
-  const [quote, setQuote] = useState(0);
-  const [quotePaused, setQuotePaused] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const menuRef = useRef<HTMLDivElement>(null);
@@ -159,7 +139,6 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
-    setQuote(Math.floor(Math.random() * QUOTES.length));
 
     const check = async () => {
       const { data } = await supabase.auth.getSession();
@@ -210,12 +189,6 @@ export default function DashboardPage() {
     const t = setInterval(() => setClock(new Date()), 30_000);
     return () => clearInterval(t);
   }, []);
-
-  useEffect(() => {
-    if (quotePaused) return;
-    const t = setTimeout(() => setQuote((q) => (q + 1) % QUOTES.length), QUOTE_MS);
-    return () => clearTimeout(t);
-  }, [quote, quotePaused]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -352,7 +325,7 @@ export default function DashboardPage() {
 
       <Ticker />
 
-      <section className="animate-rise-in mt-3 sm:mt-9">
+      <section className="animate-rise-in ml-2 mt-6 sm:mt-9">
         <h2 className="text-[25px] font-semibold tracking-tight sm:text-[22px]">
           {greeting.text}, {displayName(username)} <span aria-hidden>{greeting.emoji}</span>
         </h2>
@@ -451,29 +424,7 @@ export default function DashboardPage() {
 
       {loadError && <p className="mt-4 text-center text-sm text-loss">{loadError}</p>}
 
-      <section
-        className="surface-transition relative mt-5 flex cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border border-line bg-surface px-5 py-4 select-none"
-        onMouseEnter={() => setQuotePaused(true)}
-        onMouseLeave={() => setQuotePaused(false)}
-        onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}
-        aria-live="polite"
-      >
-        <style>{`
-          @keyframes tl-quote-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
-          @keyframes tl-quote-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-        `}</style>
-        <Lightbulb size={20} className="shrink-0 text-[#d4a63a]" strokeWidth={1.75} />
-        <div key={quote} className="min-h-[54px] min-w-0 flex-1" style={{ animation: "tl-quote-in 520ms cubic-bezier(.2,.8,.2,1) both" }}>
-          <p className="line-clamp-2 text-[13.5px] leading-snug font-medium">“{QUOTES[quote][0]}”</p>
-          <p className="mt-1 text-[12px] text-muted">— {QUOTES[quote][1]}</p>
-        </div>
-        <span
-          key={`p${quote}`}
-          aria-hidden
-          className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-ink/15"
-          style={{ animation: `tl-quote-progress ${QUOTE_MS}ms linear both`, animationPlayState: quotePaused ? "paused" : "running" }}
-        />
-      </section>
+      <p className="mt-8 text-center text-[13px] text-muted">© {new Date().getFullYear()} Kiki Bagus Ardhana. All rights reserved.</p>
 
       {selected && (
         <EntryModal
@@ -481,7 +432,6 @@ export default function DashboardPage() {
           entry={entries[selected]}
           stats={stats}
           monthLabel={MONTHS_SHORT[view.m]}
-          isToday={selected === today}
           onClose={() => setSelected(null)}
           onSaved={handleSaved}
           onDeleted={handleDeleted}
@@ -511,7 +461,6 @@ function EntryModal({
   entry,
   stats,
   monthLabel,
-  isToday,
   onClose,
   onSaved,
   onDeleted,
@@ -521,7 +470,6 @@ function EntryModal({
   entry?: Entry;
   stats: Stats;
   monthLabel: string;
-  isToday: boolean;
   onClose: () => void;
   onSaved: (e: Entry) => void;
   onDeleted: (date: string) => void;
@@ -624,15 +572,7 @@ function EntryModal({
         {mode === "edit" ? (
           <form onSubmit={save} className="animate-fade-in px-5 pb-6 sm:px-7">
             <div className="text-center">
-              {!entry && (
-                <p className="mb-3 text-[13px] text-muted">
-                 
-                  <br />
-                  
-                </p>
-              )}
-             
-              <p className="mt-0.5 text-[13px] text-muted">{longDate(date)}</p>
+              <h2 className="text-xl font-semibold tracking-tight">Bagaimana trading kamu hari ini?</h2>
             </div>
 
             <label className="mt-6 flex cursor-text items-baseline justify-center" onClick={() => amountRef.current?.focus()}>
