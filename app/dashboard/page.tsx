@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Download,
   Heart,
   Leaf,
   Lightbulb,
@@ -16,6 +16,7 @@ import {
   Moon,
   Pencil,
   Settings,
+  Share2,
   Sun,
   Trash,
   TrendingDown,
@@ -90,14 +91,22 @@ function computeStats(entries: Entry[]): Stats {
   };
 }
 
-const QUOTES = [
-  ["Consistency is the key to long-term success.", "Keep going, you're doing great."],
-  ["Protect your capital first.", "Profit akan mengikuti disiplin."],
-  ["Follow the plan, not the noise.", "Tenang adalah keunggulan."],
-  ["Small, steady steps compound.", "Catat, renungkan, bertumbuh."],
-  ["A loss is tuition, not failure.", "Yang penting terus belajar."],
-  ["The best traders are patient.", "Tunggu setup terbaikmu."],
+const QUOTES: [string, string][] = [
+  ["Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1.", "Warren Buffett"],
+  ["The stock market is a device for transferring money from the impatient to the patient.", "Warren Buffett"],
+  ["Risk comes from not knowing what you're doing.", "Warren Buffett"],
+  ["Be fearful when others are greedy, and greedy when others are fearful.", "Warren Buffett"],
+  ["Know what you own, and know why you own it.", "Peter Lynch"],
+  ["The individual investor should act consistently as an investor and not as a speculator.", "Benjamin Graham"],
+  ["The four most dangerous words in investing are: 'This time it's different.'", "Sir John Templeton"],
+  ["It's not whether you're right or wrong, but how much you make when you're right and lose when you're wrong.", "George Soros"],
+  ["Don't focus on making money; focus on protecting what you have.", "Paul Tudor Jones"],
+  ["Amateurs think about how much money they can make. Professionals think about how much they could lose.", "Jack Schwager"],
+  ["Win or lose, everybody gets what they want out of the market.", "Ed Seykota"],
+  ["The goal of a successful trader is to make the best trades. Money is secondary.", "Alexander Elder"],
+  ["Investing should be more like watching paint dry or watching grass grow.", "Paul Samuelson"],
 ];
+const QUOTE_MS = 5000;
 
 const MESSAGES = {
   profit: {
@@ -138,6 +147,8 @@ export default function DashboardPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<{ pnl: number; title: string; note: string } | null>(null);
   const [quote, setQuote] = useState(0);
+  const [quotePaused, setQuotePaused] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -201,6 +212,12 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (quotePaused) return;
+    const t = setTimeout(() => setQuote((q) => (q + 1) % QUOTES.length), QUOTE_MS);
+    return () => clearTimeout(t);
+  }, [quote, quotePaused]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const close = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenuOpen(false);
     document.addEventListener("mousedown", close);
@@ -225,6 +242,14 @@ export default function DashboardPage() {
   const today = todayKey();
   const now = new Date();
   const isCurrentMonth = view.y === now.getFullYear() && view.m === now.getMonth();
+
+  // Running total after each entry of the viewed month, starting from 0 (card chart + share image)
+  const series = useMemo(() => {
+    const list = Object.values(entries).sort((x, y) => x.entry_date.localeCompare(y.entry_date));
+    if (!list.length) return [];
+    let sum = 0;
+    return [0, ...list.map((e) => (sum += e.pnl))];
+  }, [entries]);
 
   function shiftMonth(delta: number) {
     setView(({ y, m }) => {
@@ -334,18 +359,30 @@ export default function DashboardPage() {
         <p className="mt-0.5 text-[13px] text-muted">{dateLine}</p>
       </section>
 
-      <section className={`surface-transition mt-6 rounded-2xl border border-line bg-surface p-4 transition-opacity sm:p-5 ${loading ? "opacity-60" : ""}`}>
-        <div className="flex items-start justify-between">
-          <p className="text-[12px] text-muted sm:text-[13px]">Net P&L</p>
-          {netValue !== "Rp0" && <NetIcon size={16} className={tone(stats.net)} />}
+      <section className={`surface-transition relative mt-6 overflow-hidden rounded-2xl border border-line bg-surface p-4 transition-opacity sm:p-5 ${loading ? "opacity-60" : ""}`}>
+        {series.length > 1 && <Sparkline points={series} positive={stats.net >= 0} className="pointer-events-none absolute right-0 bottom-0 h-[62%] w-[62%]" />}
+        <div className="relative">
+          <div className="flex items-start justify-between">
+            <p className="text-[12px] text-muted sm:text-[13px]">Net P&L</p>
+            {netValue !== "Rp0" && <NetIcon size={16} className={tone(stats.net)} />}
+          </div>
+          <p className={`num mt-1.5 truncate pr-10 text-[22px] font-semibold sm:text-[24px] ${tone(stats.net)}`}>{netValue}</p>
+          <p className="mt-0.5 text-[12px] text-muted">
+            {entryCount} {entryCount === 1 ? "entry" : "entries"}
+          </p>
         </div>
-        <p className={`num mt-1.5 truncate text-[22px] font-semibold sm:text-[24px] ${tone(stats.net)}`}>{netValue}</p>
-        <p className="mt-0.5 text-[12px] text-muted">
-          {entryCount} {entryCount === 1 ? "entry" : "entries"}
-        </p>
+        {entryCount > 0 && (
+          <button
+            onClick={() => setShareOpen(true)}
+            className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/85 text-muted backdrop-blur-sm transition hover:text-ink"
+            aria-label="Share this month's result"
+          >
+            <Share2 size={15} strokeWidth={1.9} />
+          </button>
+        )}
       </section>
 
-      <section className="surface-transition mt-4 overflow-hidden rounded-2xl border border-line bg-surface">
+      <section className="surface-transition mt-2 overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
           <h1 className="min-w-0 truncate text-[20px] font-semibold tracking-tight sm:text-[24px]">
             {MONTHS[view.m]} <span className="num">{view.y}</span>
@@ -386,11 +423,12 @@ export default function DashboardPage() {
             }
             const entry = entries[cell.key];
             const isToday = cell.key === today;
+            const cellTone = !entry || entry.pnl === 0 ? "bg-surface hover:bg-surface-2" : entry.pnl > 0 ? "bg-profit-soft hover:bg-profit-soft/60" : "bg-loss-soft hover:bg-loss-soft/60";
             return (
               <button
                 key={cell.key}
                 onClick={() => setSelected(cell.key)}
-                className="group flex min-h-[58px] flex-col items-start bg-surface p-1.5 text-left transition-colors hover:bg-surface-2 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-muted sm:min-h-[84px] sm:p-2.5"
+                className={`group flex min-h-[58px] flex-col items-start p-1.5 text-left transition-colors ${cellTone} focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-muted sm:min-h-[84px] sm:p-2.5`}
                 aria-label={`${longDate(cell.key)}${entry ? `, ${formatIDR(entry.pnl)}` : ", no entry"}`}
               >
                 <span
@@ -413,15 +451,28 @@ export default function DashboardPage() {
 
       {loadError && <p className="mt-4 text-center text-sm text-loss">{loadError}</p>}
 
-      <section className="surface-transition mt-5 flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
+      <section
+        className="surface-transition relative mt-5 flex cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border border-line bg-surface px-5 py-4 select-none"
+        onMouseEnter={() => setQuotePaused(true)}
+        onMouseLeave={() => setQuotePaused(false)}
+        onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}
+        aria-live="polite"
+      >
+        <style>{`
+          @keyframes tl-quote-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+          @keyframes tl-quote-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        `}</style>
         <Lightbulb size={20} className="shrink-0 text-[#d4a63a]" strokeWidth={1.75} />
-        <div key={quote} className="animate-fade-in min-w-0 flex-1">
-          <p className="text-sm font-medium">{QUOTES[quote][0]}</p>
-          <p className="text-[13px] text-muted">{QUOTES[quote][1]}</p>
+        <div key={quote} className="min-h-[54px] min-w-0 flex-1" style={{ animation: "tl-quote-in 520ms cubic-bezier(.2,.8,.2,1) both" }}>
+          <p className="line-clamp-2 text-[13.5px] leading-snug font-medium">“{QUOTES[quote][0]}”</p>
+          <p className="mt-1 text-[12px] text-muted">— {QUOTES[quote][1]}</p>
         </div>
-        <button onClick={() => setQuote((q) => (q + 1) % QUOTES.length)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink" aria-label="Next thought">
-          <ArrowRight size={17} />
-        </button>
+        <span
+          key={`p${quote}`}
+          aria-hidden
+          className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-ink/15"
+          style={{ animation: `tl-quote-progress ${QUOTE_MS}ms linear both`, animationPlayState: quotePaused ? "paused" : "running" }}
+        />
       </section>
 
       {selected && (
@@ -439,6 +490,18 @@ export default function DashboardPage() {
       )}
 
       {celebration && <Celebration {...celebration} onClose={() => setCelebration(null)} />}
+
+      {shareOpen && (
+        <ShareModal
+          net={stats.net}
+          entryCount={entryCount}
+          winRate={stats.winRate}
+          username={username}
+          period={`${MONTHS[view.m]} ${view.y}`}
+          series={series}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </main>
   );
 }
@@ -563,12 +626,12 @@ function EntryModal({
             <div className="text-center">
               {!entry && (
                 <p className="mb-3 text-[13px] text-muted">
-                  {isToday ? "Belum ada cerita untuk hari ini." : "Belum ada cerita untuk tanggal ini."}
+                 
                   <br />
-                  <span className="text-ink">{isToday ? "Bagaimana trading kamu hari ini?" : "Bagaimana trading kamu hari itu?"}</span>
+                  
                 </p>
               )}
-              <h2 className="text-lg font-semibold tracking-tight">{entry ? "Edit Entry" : "Add Trading Entry"}</h2>
+             
               <p className="mt-0.5 text-[13px] text-muted">{longDate(date)}</p>
             </div>
 
@@ -672,10 +735,6 @@ function EntryModal({
                   <p className={`num mt-0.5 text-[15px] font-semibold ${tone(stats.net)}`}>{formatCompact(stats.net).replace(/^([+-]?)/, "$1Rp")}</p>
                 </div>
                 <div className="border-l border-line pl-4">
-                  <p className="text-[12px] text-muted">Win Rate</p>
-                  <p className="num mt-0.5 text-[15px] font-semibold">{stats.winRate === null ? "—" : `${Math.round(stats.winRate)}%`}</p>
-                </div>
-                <div className="border-l border-line pl-4">
                   <p className="text-[12px] text-muted">Trading Days</p>
                   <p className="num mt-0.5 text-[15px] font-semibold">{stats.tradingDays}</p>
                 </div>
@@ -766,6 +825,254 @@ function Celebration({ pnl, title, note, onClose }: { pnl: number; title: string
         <button onClick={onClose} autoFocus className={`${primaryButton} animate-rise-in mt-8`} style={{ animationDelay: "400ms" }}>
           Continue
         </button>
+      </div>
+    </div>
+  );
+}
+
+function smoothPath(pts: [number, number][]) {
+  if (pts.length < 2) return "";
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const mx = (x0 + x1) / 2;
+    d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
+  }
+  return d;
+}
+
+function scalePoints(points: number[], w: number, h: number, padTop: number, padBottom: number): [number, number][] {
+  const min = Math.min(0, ...points);
+  const max = Math.max(0, ...points);
+  const span = max - min || 1;
+  return points.map((v, i) => [(i / (points.length - 1)) * w, padTop + (1 - (v - min) / span) * (h - padTop - padBottom)]);
+}
+
+function Sparkline({ points, positive, className = "" }: { points: number[]; positive: boolean; className?: string }) {
+  const id = "spark" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const pts = scalePoints(points, 100, 40, 6, 3);
+  const line = smoothPath(pts);
+  const color = positive ? "var(--profit)" : "var(--loss)";
+  const fade = "linear-gradient(to right, transparent 0%, #000 38%)";
+  return (
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden className={className} style={{ WebkitMaskImage: fade, maskImage: fade }}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.22" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L100,40 L0,40 Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke={color} strokeOpacity="0.75" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+async function buildShareImage(o: { net: number; entryCount: number; winRate: number | null; username: string; period: string; series: number[] }) {
+  const W = 1080, H = 1350, P = 90;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  await document.fonts.ready;
+  const ff = getComputedStyle(document.body).fontFamily;
+  const up = o.net >= 0;
+  const accent = up ? "#5fcf93" : "#ef8a83";
+
+  // background
+  g.fillStyle = "#121412";
+  g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W * 0.85, H * 0.12, 0, W * 0.85, H * 0.12, W * 0.9);
+  glow.addColorStop(0, up ? "rgba(95,207,147,0.20)" : "rgba(239,138,131,0.18)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, H);
+  // dot grid, top right
+  for (let r = 0; r < 7; r++)
+    for (let k = 0; k < 9; k++) {
+      const a = Math.max(0, 0.16 - (r * 0.018 + (8 - k) * 0.014));
+      if (a <= 0) continue;
+      g.fillStyle = `rgba(255,255,255,${a})`;
+      g.beginPath();
+      g.arc(W - 70 - (8 - k) * 30, 70 + r * 30, 3, 0, Math.PI * 2);
+      g.fill();
+    }
+
+  // logo + wordmark
+  g.save();
+  g.translate(P, 92);
+  g.scale(2, 2);
+  g.fillStyle = "#f4f4f1";
+  g.strokeStyle = "#f4f4f1";
+  g.lineWidth = 2;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const [x, y, w, h] of [[4, 20, 4, 8], [11, 16, 4, 12], [18, 12, 4, 16], [25, 7, 4, 21]]) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, 1.2);
+    g.fill();
+  }
+  g.stroke(new Path2D("M3 14.5 10 9l5 3.5L24.5 4"));
+  g.stroke(new Path2D("M20 4h4.8v4.8"));
+  g.restore();
+  g.fillStyle = "#f4f4f1";
+  g.font = `600 46px ${ff}`;
+  g.textBaseline = "middle";
+  g.fillText("trading.log", P + 82, 124);
+
+  // headline number
+  g.textBaseline = "alphabetic";
+  g.fillStyle = "#a0a39f";
+  g.font = `400 34px ${ff}`;
+  g.fillText(`Net P&L · ${o.period}`, P, 330);
+  const value = formatIDR(o.net);
+  let size = 100;
+  g.font = `600 ${size}px ${ff}`;
+  while (g.measureText(value).width > W - P * 2 && size > 60) g.font = `600 ${(size -= 4)}px ${ff}`;
+  g.fillStyle = up ? accent : o.net < 0 ? accent : "#f4f4f1";
+  g.fillText(value, P - 4, 330 + size + 18);
+
+  // stats
+  const sy = 330 + size + 130;
+  const stat = (x: number, big: string, small: string) => {
+    g.fillStyle = "#f4f4f1";
+    g.font = `600 44px ${ff}`;
+    g.fillText(big, x, sy);
+    g.fillStyle = "#8d908c";
+    g.font = `400 30px ${ff}`;
+    g.fillText(small, x, sy + 46);
+  };
+  stat(P, String(o.entryCount), o.entryCount === 1 ? "Entry" : "Total entries");
+  stat(P + 330, o.winRate === null ? "—" : `${Math.round(o.winRate)}%`, "Win rate");
+
+  // area chart
+  if (o.series.length > 1) {
+    const top = 760, h = 380;
+    const pts = scalePoints(o.series, W, h, 20, 10).map(([x, y]) => [x, y + top] as [number, number]);
+    const path = new Path2D(smoothPath(pts));
+    const area = new Path2D(smoothPath(pts) + ` L${W},${top + h} L0,${top + h} Z`);
+    const fill = g.createLinearGradient(0, top, 0, top + h);
+    fill.addColorStop(0, up ? "rgba(95,207,147,0.32)" : "rgba(239,138,131,0.30)");
+    fill.addColorStop(1, "rgba(18,20,18,0)");
+    g.fillStyle = fill;
+    g.fill(area);
+    g.strokeStyle = accent;
+    g.lineWidth = 5;
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    g.stroke(path);
+  }
+
+  // footer
+  g.fillStyle = "rgba(255,255,255,0.08)";
+  g.fillRect(P, 1186, W - P * 2, 2);
+  g.fillStyle = "#f4f4f1";
+  g.font = `500 38px ${ff}`;
+  g.fillText(`@${o.username}`, P, 1264);
+  g.fillStyle = "#7c7f7b";
+  g.font = `400 30px ${ff}`;
+  g.textAlign = "right";
+  g.fillText("Journal. Reflect. Grow.", W - P, 1262);
+
+  return new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"));
+}
+
+function ShareModal({
+  net,
+  entryCount,
+  winRate,
+  username,
+  period,
+  series,
+  onClose,
+}: {
+  net: number;
+  entryCount: number;
+  winRate: number | null;
+  username: string;
+  period: string;
+  series: number[];
+  onClose: () => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const fileName = `trading-log-${period.toLowerCase().replace(/\s+/g, "-")}.png`;
+
+  useEffect(() => {
+    let objectUrl = "";
+    buildShareImage({ net, entryCount, winRate, username, period, series })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        setFile(new File([blob], fileName, { type: "image/png" }));
+      })
+      .catch(() => setError("Couldn't create the image. Please try again."));
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [net, entryCount, winRate, username, period, series, fileName]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+
+  const canShare = !!file && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [file] });
+
+  async function share() {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], title: "trading.log", text: `My ${period} on trading.log` });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setError("Sharing isn't available here. Save the image instead.");
+    }
+  }
+
+  function save() {
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Share your result">
+      <div className="animate-fade-in absolute inset-0 bg-[#151615]/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="animate-modal-in relative w-full max-w-sm rounded-3xl border border-line bg-surface p-4 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.35)] sm:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold tracking-tight">Share your result</h2>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121412]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {url ? <img src={url} alt={`trading.log result for ${period}`} className="h-full w-full object-cover" /> : <Spinner />}
+        </div>
+        {error && <p className="mt-3 text-center text-[13px] text-loss">{error}</p>}
+        <div className={`mt-4 grid gap-2 ${canShare ? "grid-cols-2" : "grid-cols-1"}`}>
+          {canShare && (
+            <button onClick={share} className={primaryButton}>
+              <Share2 size={16} /> Share
+            </button>
+          )}
+          <button
+            onClick={save}
+            disabled={!url}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line text-[15px] font-medium transition hover:bg-surface-2 disabled:opacity-50"
+          >
+            <Download size={16} /> Save image
+          </button>
+        </div>
       </div>
     </div>
   );
