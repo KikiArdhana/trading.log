@@ -282,7 +282,7 @@ export default function DashboardPage() {
   const NetIcon = stats.net < 0 ? TrendingDown : TrendingUp;
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 pt-5 pb-12 sm:px-8 sm:pt-8">
+    <main className="mx-auto w-full max-w-4xl px-6 pt-5 pb-12 sm:px-8 sm:pt-8">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <LogoMark className="h-6 w-6 text-ink" />
